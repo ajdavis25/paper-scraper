@@ -1,4 +1,5 @@
 import re, os, yaml, feedparser, requests, copy, time, tempfile, datetime as dt, argparse, gzip, math
+from zoneinfo import ZoneInfo
 from flask import json
 from markupsafe import Markup
 import json as pyjson  # stdlib json for caching
@@ -1057,9 +1058,12 @@ def main():
         json.dumps(email_cfg.get("preferences", {}), indent=2),
     )
 
-    today = dt.datetime.now(dt.timezone.utc)
+    # decide "weekend" in the digest's home timezone, not UTC: GitHub's cron can
+    # fire many hours late, and a friday run that drifts past UTC midnight would
+    # otherwise be misread as saturday and silently skipped.
+    today = dt.datetime.now(ZoneInfo("America/Chicago"))
     if today.weekday() >= 5:
-        print(f"[arxiv bot] {today.strftime('%A')} detected — skipping weekend run.")
+        print(f"[arxiv bot] {today.strftime('%A')} (US central) detected — skipping weekend run.")
         return
 
     test_mode = os.getenv("TEST_MODE", "false").lower() == "true"

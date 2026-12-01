@@ -11,9 +11,10 @@ _FLASK_APP = None
 
 # contexts that are periodic broadcasts: safe to suppress a repeat send to the
 # same recipient inside the window. transactional mail (subscribe acks etc.)
-# must never be deduped.
-_DEDUPE_CONTEXTS = {"digest"}
-_DEDUPE_WINDOW_HOURS = 20
+# must never be deduped. each window is sized so the punctual workflow_dispatch
+# send suppresses the delayed cron-fallback repeat, while the next legitimate
+# send (next weekday / next monday) falls outside it.
+_DEDUPE_WINDOWS_HOURS = {"digest": 20, "highlights-digest": 120}
 
 
 def _get_flask_app():
@@ -62,7 +63,7 @@ def _log_delivery_event(recipient, subject, status, context="digest", error=None
             print(f"[mailer] failed to log delivery event: {exc}")
 
 
-def _recently_sent(recipient, context, window_hours=_DEDUPE_WINDOW_HOURS):
+def _recently_sent(recipient, context, window_hours):
     """
     true only when the DB confirms this recipient already received a `context`
     email within the window. every failure path returns False so a DB hiccup
@@ -165,15 +166,16 @@ def send_email(cfg, subject, text_body, html_body, to_override=None, context="di
                 "true",
                 "yes",
             )
+            dedupe_window = _DEDUPE_WINDOWS_HOURS.get(context)
             for addr in recipients:
                 if (
-                    context in _DEDUPE_CONTEXTS
+                    dedupe_window
                     and not force_resend
-                    and _recently_sent(addr, context)
+                    and _recently_sent(addr, context, dedupe_window)
                 ):
                     print(
                         f"[mailer] skipping {addr}: '{context}' email already sent "
-                        f"within {_DEDUPE_WINDOW_HOURS}h (set FORCE_RESEND=1 to override)"
+                        f"within {dedupe_window}h (set FORCE_RESEND=1 to override)"
                     )
                     _log_delivery_event(addr, subject, "skipped-duplicate", context)
                     continue

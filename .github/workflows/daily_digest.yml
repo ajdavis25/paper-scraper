@@ -1,8 +1,12 @@
 name: Daily Digest
 
+# the punctual 8am-central trigger is an external cron (cron-job.org) calling
+# the workflow_dispatch API — GitHub's own schedule fires hours late. the cron
+# below is a late fallback only; mailer.py's per-recipient dedupe window keeps
+# the two from double-sending. see README "scheduling".
 on:
   schedule:
-    - cron: "0 13 * * *"  # 8am central
+    - cron: "19 13 * * 1-5"  # fallback; weekdays only (arXiv has no weekend announcements)
   workflow_dispatch:
 
 jobs:

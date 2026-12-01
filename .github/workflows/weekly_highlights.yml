@@ -1,8 +1,11 @@
 name: Weekly Highlights Digest
 
+# punctual monday-morning trigger comes from cron-job.org via workflow_dispatch
+# (see README "scheduling"); this cron is a late fallback, deduped per recipient
+# by mailer.py's 'highlights-digest' window.
 on:
   schedule:
-    - cron: "30 14 * * 1"  # mondays 09:30 central
+    - cron: "41 16 * * 1"  # fallback: mondays 16:41 UTC
   workflow_dispatch:
 
 jobs:

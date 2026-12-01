@@ -1,0 +1,36 @@
+name: Keepalive
+
+# GitHub disables ALL scheduled workflows in a public repo after 60 days
+# without repository activity, and a disabled workflow can't be triggered by
+# workflow_dispatch either. this job pushes an empty commit whenever the last
+# commit is older than 45 days, so the digest schedules never lapse.
+on:
+  schedule:
+    - cron: "37 10 * * 1"  # mondays 10:37 UTC; exact timing doesn't matter here
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Commit if repo is going stale
+        run: |
+          set -e
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          days=$(( (now - last) / 86400 ))
+          echo "last commit was ${days} day(s) ago"
+          if [ "$days" -lt 45 ]; then
+            echo "repo active enough — nothing to do"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keepalive (prevent scheduled workflow auto-disable)"
+          git push

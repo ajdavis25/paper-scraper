@@ -227,17 +227,34 @@ if you're setting this up for a department or research group:
 ### EXTENDING THE BOT
 want to modify how the bot works? here’s how to extend or customize it safely:
 
-#### change the daily run time
-open `.github/workflows/daily_digest.yml` and update the `cron` line:
+#### scheduling (how the digests fire on time)
+GitHub's `schedule` trigger is **not punctual** — for this repo it fired 7–14
+hours late by late 2026. the send times are therefore driven by an external
+cron ([cron-job.org](https://cron-job.org)) that calls the `workflow_dispatch`
+API, which starts runs within seconds:
 
-```yaml
-on:
-  schedule:
-    - cron: "0 13 * * *"  # 8am central
+```
+POST https://api.github.com/repos/ajdavis25/paper-scraper/actions/workflows/daily_digest.yml/dispatches
+Authorization: Bearer <fine-grained PAT, this repo only, Actions: read+write>
+Body: {"ref":"main"}
 ```
 
-the `13` here means `1300 utc = 8:00 am central`
-to run at 9am central, change it to `"0 14 * * *"`
+- **daily digest**: cron-job.org, 7:55 am America/Chicago, every day
+  (`bot.py` itself skips sat/sun, so weekend runs just process sub/unsub mail)
+- **weekly highlights**: cron-job.org, mondays 9:25 am America/Chicago
+- the `schedule:` crons left in the workflows are **late fallbacks** in case
+  the external trigger or its PAT dies; `mailer.py`'s per-recipient dedupe
+  windows (`digest` 20h, `highlights-digest` 120h) stop fallback double-sends.
+  set `FORCE_RESEND=1` to bypass when re-running by hand.
+- `keepalive.yml` pushes an empty commit if the repo goes 45+ days without
+  one, because GitHub auto-disables all scheduled workflows (and with them
+  `workflow_dispatch`) in public repos after 60 days of no activity.
+- to change the send time, edit the cron-job.org job (it understands
+  timezones/DST); the workflow cron only needs to stay *roughly* aligned.
+
+note: the cron-job.org PAT expires (fine-grained tokens max out at 1 year) —
+when digests stop arriving in the morning but still arrive late, that's the
+fallback path telling you the token needs renewing.
 
 ### add or adjust topics
 edit `defaults.yaml` (used for new subscribers) or your own `config.yaml` to update the keyword filters:
